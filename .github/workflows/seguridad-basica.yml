@@ -1,0 +1,105 @@
+name: Seguridad basica
+
+# Revisión básica de seguridad para proyectos que NO son sitios web (programas, apps de escritorio,
+# herramientas, bifurcaciones de otros proyectos). Decisión del usuario, 2026-12-20: «revisión
+# básica también» para los repositorios sin sitio publicado. Viene de H:\PROYECTOS\plantilla
+# (opcional/seguridad-basica.yml): se copia a .github/workflows/ sin cambios.
+#
+#   - secretos       Gitleaks en todo el historial (claves, contraseñas y tokens filtrados)
+#   - codigo         Semgrep (OWASP Top 10, secretos y reglas generales de cada lenguaje)
+#   - dependencias   OSV-Scanner: lee todos los archivos de bloqueo del proyecto (package-lock,
+#                    pnpm-lock, bun.lock, uv.lock, requirements.txt, Cargo.lock, go.sum…) y busca
+#                    vulnerabilidades conocidas en la base OSV
+#   - aviso          si algo falla fuera de una solicitud de cambio, abre una incidencia (una sola
+#                    abierta; las siguientes fallas se suman como comentario)
+#
+# Corre en cada envío a main, en cada solicitud de cambio, cada lunes y a mano. Las acciones van
+# fijadas por su huella (SHA) y las herramientas en versión fija; Dependabot propone las nuevas.
+# Cada excepción se revisa a mano y se anota con su motivo (nunca se apaga una revisión para
+# que salga en verde).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "30 11 * * 1"   # lunes 6:30 a. m. hora Colombia
+  workflow_dispatch:
+
+# Solo lectura para todos los trabajos; el permiso de crear incidencias lo tiene únicamente «aviso».
+permissions:
+  contents: read
+
+concurrency:
+  group: seguridad-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  secretos:
+    name: Claves filtradas en el historial
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read   # sin esto Gitleaks falla en las solicitudes de cambio de Dependabot
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  codigo:
+    name: Análisis de seguridad del código
+    runs-on: ubuntu-latest
+    container: semgrep/semgrep:1.189.0   # versión fija: Dependabot no la actualiza, revisarla a mano
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Analizar (OWASP Top 10, secretos y reglas generales)
+        run: >-
+          semgrep scan
+          --config p/default --config p/owasp-top-ten --config p/secrets
+          --exclude node_modules --exclude dist --exclude build --exclude target --exclude .venv
+          --error
+
+  dependencias:
+    name: Dependencias con vulnerabilidades conocidas
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Versión fija y comprobada con su huella SHA-256 (publicada en la página de la versión).
+      - name: Instalar OSV-Scanner 2.8.0
+        run: |
+          curl -sSLo /tmp/osv-scanner https://github.com/google/osv-scanner/releases/download/v2.8.0/osv-scanner_linux_amd64
+          echo "8ef2f8645e489d8801cfa658c6e7baca2a51e8972170a09e80bedd4ccb768494  /tmp/osv-scanner" | sha256sum -c -
+          chmod +x /tmp/osv-scanner
+      - name: Revisar los archivos de bloqueo
+        run: |
+          # Código 128: no encontró ningún archivo de bloqueo (nada que revisar, no es una falla).
+          set +e
+          /tmp/osv-scanner scan source -r .
+          c=$?
+          if [ "$c" = 128 ]; then echo "::notice::No hay archivos de bloqueo que revisar"; exit 0; fi
+          exit $c
+
+  aviso:
+    name: Abrir incidencia si algo falló
+    needs: [secretos, codigo, dependencias]
+    if: always() && github.event_name != 'pull_request' && contains(toJSON(needs.*.result), 'failure')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write   # para abrir la incidencia si algo falló
+    steps:
+      - name: Crear incidencia (una sola abierta a la vez)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          titulo="Seguridad basica con fallos"
+          abierta=$(gh issue list --repo "${{ github.repository }}" --state open --search "in:title \"$titulo\"" --json number -q '.[0].number')
+          cuerpo="Revisar: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          if [ -n "$abierta" ]; then
+            gh issue comment "$abierta" --repo "${{ github.repository }}" --body "$(date +%F): $cuerpo"
+          else
+            gh issue create --repo "${{ github.repository }}" --title "$titulo" --body "$cuerpo"
+          fi
