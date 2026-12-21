@@ -95,6 +95,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Las bifurcaciones traen las incidencias (Issues) apagadas: entonces solo avisa en Actions.
+          if [ "$(gh api "repos/${{ github.repository }}" -q .has_issues)" != "true" ]; then
+            echo "::warning::Este repositorio tiene las incidencias apagadas: revisar el resultado en la pestaña Actions"
+            exit 0
+          fi
           titulo="Seguridad basica con fallos"
           abierta=$(gh issue list --repo "${{ github.repository }}" --state open --search "in:title \"$titulo\"" --json number -q '.[0].number')
           cuerpo="Revisar: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
