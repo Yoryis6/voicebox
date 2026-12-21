@@ -585,7 +585,7 @@ jobs:
       - name: Upload bundles as workflow artifact
         if: always()
         timeout-minutes: 15
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: voicebox-linux-x86_64
           path: |
@@ -676,7 +676,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload onedir as workflow artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: voicebox-server-cuda-windows
           path: backend/dist/voicebox-server-cuda/
@@ -858,7 +858,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload onedir as workflow artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: voicebox-server-rocm-windows
           path: backend/dist/voicebox-server-rocm/
@@ -898,7 +898,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Keep the sources as a workflow artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: gpl-sources
           path: release-assets/gpl-sources-*
