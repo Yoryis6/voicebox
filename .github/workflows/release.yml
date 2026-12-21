@@ -165,7 +165,7 @@ jobs:
           echo "FFMPEG_CACHE=.ffmpeg-cache" >> "$GITHUB_ENV"
 
       - name: Cache ffmpeg build
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .ffmpeg-cache
           key: ffmpeg-${{ matrix.platform }}-${{ hashFiles('scripts/fetch_ffmpeg.py') }}
@@ -428,7 +428,7 @@ jobs:
 
       - name: Cache ffmpeg build
         timeout-minutes: 5
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/voicebox-ffmpeg
           key: ffmpeg-linux-x86_64-${{ hashFiles('scripts/fetch_ffmpeg.py') }}
