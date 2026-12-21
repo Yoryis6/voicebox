@@ -1,4 +1,9 @@
-# Revisa cada mes si hay versiones nuevas y abre solicitudes de cambio (seguridad básica, 2026-12-20).
+# Revisa cada mes si hay versiones nuevas (seguridad básica, 2026-12-20).
+# Desde el 21-12-2026 (decisión del usuario) esta copia solo recibe ARREGLOS DE SEGURIDAD de
+# librerías: con open-pull-requests-limit: 0 no se proponen versiones nuevas en bun, pip ni cargo
+# (es una copia de jamiepine/voicebox que no se desarrolla; las versiones las elige el autor y llegan
+# al traer sus cambios). Los arreglos de seguridad los abre Dependabot aparte (ajustes del repositorio:
+# alertas y «Dependabot security updates» activados) y no los frena este límite.
 # cooldown: espera 7 días antes de proponer una versión recién publicada (si una versión sale
 # maliciosa o con fallas, suele descubrirse en esos primeros días).
 version: 2
@@ -15,18 +20,18 @@ updates:
       interval: "monthly"
     cooldown:
       default-days: 7
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 0
   - package-ecosystem: "pip"
     directory: "/backend"
     schedule:
       interval: "monthly"
     cooldown:
       default-days: 7
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 0
   - package-ecosystem: "cargo"
     directory: "/tauri/src-tauri"
     schedule:
       interval: "monthly"
     cooldown:
       default-days: 7
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 0
