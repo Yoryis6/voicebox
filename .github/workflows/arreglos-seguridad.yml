@@ -68,7 +68,7 @@ jobs:
 
       - name: Actualizar los paquetes JS de Tauri a la misma versión que los de Rust
         run: |
-          minor() { python3 -c "import tomllib,sys; l=tomllib.load(open('tauri/src-tauri/Cargo.lock','rb')); v=[p['version'] for p in l['package'] if p['name']==sys.argv[1]][0]; print('.'.join(v.split('.')[:2]))" "$1"; }
+          minor() { python3 -c "import tomllib,sys; l=tomllib.load(open('$GITHUB_WORKSPACE/tauri/src-tauri/Cargo.lock','rb')); v=[p['version'] for p in l['package'] if p['name']==sys.argv[1]][0]; print('.'.join(v.split('.')[:2]))" "$1"; }
           cd tauri
           bun add \
             "@tauri-apps/api@~$(minor tauri).0" \
