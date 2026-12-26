@@ -38,7 +38,7 @@ jobs:
       - name: Actualizar librerías de Rust (tauri, sus plugins y serde_with)
         working-directory: tauri/src-tauri
         run: |
-          cargo update \
+          cargo update --recursive \
             -p tauri -p tauri-build -p tauri-utils \
             -p tauri-plugin-updater -p tauri-plugin-dialog -p tauri-plugin-fs \
             -p tauri-plugin-shell -p tauri-plugin-process \
