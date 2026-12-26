@@ -104,6 +104,27 @@ jobs:
       - name: Compilar la web (igual que ci.yml)
         run: bun run build:web
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Entorno de Python del programa (igual que release.yml)
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install -r backend/requirements.txt
+          pip install --no-deps -r backend/requirements-nodeps.txt
+          pip install pip-licenses
+
+      - name: Regenerar THIRD_PARTY_NOTICES.md y guardarlo
+        run: |
+          python scripts/generate-third-party-notices.py
+          git add THIRD_PARTY_NOTICES.md
+          if ! git diff --cached --quiet; then
+            git commit -m "docs: regenerar THIRD_PARTY_NOTICES.md tras actualizar librerías"
+            git push
+          fi
+
       - name: Avisos de terceros (igual que ci.yml)
         run: python3 scripts/generate-third-party-notices.py --check-inputs
 
