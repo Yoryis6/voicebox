@@ -1,0 +1,123 @@
+# Proceso TEMPORAL: actualiza las librerías con alertas de seguridad
+# (zip, tauri, serde_with y zod), comprueba que todo compila y deja los
+# cambios en esta misma rama. Se borra antes de unir la rama a main.
+name: Arreglos de seguridad (temporal)
+
+on:
+  push:
+    branches: [seguridad/arreglos-dependencias]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: arreglos-seguridad
+  cancel-in-progress: true
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-24.04  # Python 3.12 (tomllib)
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dependencias del sistema (las mismas de release.yml)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+            librsvg2-dev patchelf libxdo-dev libssl-dev file \
+            llvm-dev libasound2-dev nasm zlib1g-dev
+
+      - uses: oven-sh/setup-bun@v2
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ./tauri/src-tauri -> target
+
+      - name: Actualizar librerías de Rust (tauri, sus plugins y serde_with)
+        working-directory: tauri/src-tauri
+        run: |
+          cargo update \
+            -p tauri -p tauri-build -p tauri-utils \
+            -p tauri-plugin-updater -p tauri-plugin-dialog -p tauri-plugin-fs \
+            -p tauri-plugin-shell -p tauri-plugin-process \
+            -p serde_with
+
+      - name: Comprobar versiones seguras en Cargo.lock
+        run: |
+          python3 - <<'EOF'
+          import tomllib, sys
+          lock = tomllib.load(open("tauri/src-tauri/Cargo.lock", "rb"))
+          vers = {}
+          for p in lock["package"]:
+              vers.setdefault(p["name"], []).append(p["version"])
+          def t(v): return tuple(int(x) for x in v.split("-")[0].split("."))
+          minimos = {"zip": "9.0.5", "tauri": "2.11.1", "serde_with": "3.21.0"}
+          mal = False
+          for nombre, minimo in minimos.items():
+              for v in vers.get(nombre, []):
+                  ok = t(v) >= t(minimo)
+                  print(f"{nombre} {v} (mínimo {minimo}): {'OK' if ok else 'FALTA'}")
+                  mal |= not ok
+          for n in sorted(vers):
+              if n.startswith("tauri"):
+                  print(n, vers[n])
+          sys.exit(1 if mal else 0)
+          EOF
+
+      - name: Actualizar los paquetes JS de Tauri a la misma versión que los de Rust
+        run: |
+          minor() { python3 -c "import tomllib,sys; l=tomllib.load(open('tauri/src-tauri/Cargo.lock','rb')); v=[p['version'] for p in l['package'] if p['name']==sys.argv[1]][0]; print('.'.join(v.split('.')[:2]))" "$1"; }
+          cd tauri
+          bun add \
+            "@tauri-apps/api@~$(minor tauri).0" \
+            "@tauri-apps/plugin-dialog@~$(minor tauri-plugin-dialog).0" \
+            "@tauri-apps/plugin-fs@~$(minor tauri-plugin-fs).0" \
+            "@tauri-apps/plugin-process@~$(minor tauri-plugin-process).0" \
+            "@tauri-apps/plugin-shell@~$(minor tauri-plugin-shell).0" \
+            "@tauri-apps/plugin-updater@~$(minor tauri-plugin-updater).0"
+          bun add -d "@tauri-apps/cli@^2"
+
+      - name: Actualizar zod a la 4 (y su conector con react-hook-form)
+        working-directory: app
+        run: bun add "zod@^4.6.6" "@hookform/resolvers@^5"
+
+      - name: Guardar los cambios en la rama
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tauri/src-tauri/Cargo.lock bun.lock package.json app/package.json tauri/package.json web/package.json
+          if git diff --cached --quiet; then
+            echo "Sin cambios nuevos"
+          else
+            git commit -m "fix(seguridad): actualizar zip, tauri, serde_with y zod"
+            git push
+          fi
+
+      - name: Revisar que el lockfile quedó coherente
+        run: bun install --frozen-lockfile
+
+      - name: Revisión de tipos (igual que ci.yml)
+        run: bun run typecheck
+
+      - name: Compilar la web (igual que ci.yml)
+        run: bun run build:web
+
+      - name: Avisos de terceros (igual que ci.yml)
+        run: python3 scripts/generate-third-party-notices.py --check-inputs
+
+      - name: Compilar la interfaz de la app de escritorio
+        working-directory: tauri
+        run: bun run build
+
+      - name: Binarios de prueba para compilar (script del propio proyecto)
+        run: bun run setup:dev
+
+      - name: Compilar la app de escritorio (cargo check)
+        working-directory: tauri/src-tauri
+        run: cargo check --locked
+
+      - name: Comprobar que los paquetes JS y Rust de Tauri coinciden
+        working-directory: tauri
+        run: bunx tauri info
