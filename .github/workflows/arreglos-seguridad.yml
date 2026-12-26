@@ -77,7 +77,7 @@ jobs:
             "@tauri-apps/plugin-process@~$(minor tauri-plugin-process).0" \
             "@tauri-apps/plugin-shell@~$(minor tauri-plugin-shell).0" \
             "@tauri-apps/plugin-updater@~$(minor tauri-plugin-updater).0"
-          bun add -d "@tauri-apps/cli@^2"
+          bun add -d "@tauri-apps/cli@~$(minor tauri).0"
 
       - name: Actualizar zod a la 4 (y su conector con react-hook-form)
         working-directory: app
